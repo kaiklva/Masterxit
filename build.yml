@@ -606,6 +606,7 @@ extern "C" void espTick() {
 
         float rxf = fp.x - myPos.x, ryf = fp.y - myPos.y, rzf = fp.z - myPos.z;
         if (rzf <= 0.1f) continue;
+        
         float fx = g_screenW / 2.0f + (rxf / rzf) * f;
         float fy = g_screenH / 2.0f - (ryf / rzf) * f;
 
