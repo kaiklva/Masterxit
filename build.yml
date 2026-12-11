@@ -523,7 +523,6 @@ X12
 #include <jni.h>
 #include <cstdint>
 #include <cmath>
-#include <android/log.h>
 
 extern uintptr_t g_gameManager;
 extern bool ensureGM();
@@ -546,9 +545,15 @@ namespace OFF {
     constexpr uintptr_t transform_pos      = 0x38;
 }
 
-template<typename T> inline T rd(uintptr_t a) { return a ? *reinterpret_cast<T*>(a) : T{}; }
+template<typename T> inline T rd(uintptr_t a) {
+    return a ? *reinterpret_cast<T*>(a) : T{};
+}
+
 struct Vec3 { float x, y, z; };
-inline Vec3 pos(uintptr_t tf) { return rd<Vec3>(tf + OFF::transform_pos); }
+
+inline Vec3 pos(uintptr_t tf) {
+    return rd<Vec3>(tf + OFF::transform_pos);
+}
 
 static void drawRect(float l, float t, float r, float b, int color, int th) {
     if (!g_env || !g_serviceObj || !g_drawRect) return;
@@ -567,8 +572,10 @@ extern "C" void espTick() {
 
     uintptr_t game = rd<uintptr_t>(g_gameManager + OFF::game_current);
     if (!game) return;
+
     uintptr_t match = rd<uintptr_t>(game + OFF::game_match);
     if (!match) return;
+
     uintptr_t lp = rd<uintptr_t>(match + OFF::match_localplayer);
     if (!lp) return;
 
@@ -577,36 +584,48 @@ extern "C" void espTick() {
 
     uintptr_t list = rd<uintptr_t>(match + OFF::match_entities);
     if (!list) return;
+
     uintptr_t arr = rd<uintptr_t>(list + 0x10);
     int n = rd<int>(list + 0x18);
     if (!arr || n <= 0 || n > 64) return;
 
+    const float FOV = 60.0f;
+    float f = (g_screenH / 2.0f) / std::tan(FOV * 3.14159f / 360.0f);
+
     for (int i = 0; i < n; i++) {
         uintptr_t e = rd<uintptr_t>(arr + 0x10 + i * 8);
-        if (!e || e == lp) continue;
+        if (!e) continue;
+        if (e == lp) continue;
+
         int team = rd<int>(e + OFF::player_team);
-        if (team == myTeam || team < 0 || team > 2) continue;
+        if (team == myTeam) continue;
+        if (team < 0) continue;
+        if (team > 2) continue;
 
         uintptr_t hTf = rd<uintptr_t>(e + OFF::player_bone_head);
         uintptr_t fTf = rd<uintptr_t>(e + OFF::player_bone_hip);
-        if (!hTf || !fTf) continue;
+        if (!hTf) continue;
+        if (!fTf) continue;
 
         Vec3 hp = pos(hTf);
         Vec3 fp = pos(fTf);
 
-        float rx = hp.x - myPos.x, ry = hp.y - myPos.y, rz = hp.z - myPos.z;
+        float rx = hp.x - myPos.x;
+        float ry = hp.y - myPos.y;
+        float rz = hp.z - myPos.z;
         if (rz <= 0.1f) continue;
+
         float dist = std::sqrt(rx*rx + ry*ry + rz*rz);
         if (dist > 400.0f) continue;
 
-        const float FOV = 60.0f;
-        float f = (g_screenH / 2.0f) / std::tan(FOV * 3.14159f / 360.0f);
         float hx = g_screenW / 2.0f + (rx / rz) * f;
         float hy = g_screenH / 2.0f - (ry / rz) * f;
 
-        float rxf = fp.x - myPos.x, ryf = fp.y - myPos.y, rzf = fp.z - myPos.z;
-        if (rzf <= 0.1f) .continue;
-        
+        float rxf = fp.x - myPos.x;
+        float ryf = fp.y - myPos.y;
+        float rzf = fp.z - myPos.z;
+        if (rzf <= 0.1f) continue;
+
         float fx = g_screenW / 2.0f + (rxf / rzf) * f;
         float fy = g_screenH / 2.0f - (ryf / rzf) * f;
 
@@ -614,4 +633,7 @@ extern "C" void espTick() {
         float boxW = boxH * 0.45f;
 
         drawRect(hx - boxW/2, hy, hx + boxW/2, fy, 0xFFFF2A2A, 2);
-        drawRect(hx - boxW/2 - 6, hy, hx - boxW/2 -
+        drawRect(hx - boxW/2 - 6, hy, hx - boxW/2 - 3, fy, 0xFF4ADE80, 3);
+        drawLine(g_screenW/2, g_screenH, hx, fy, 0x66FF2A2A, 1);
+    }
+}
